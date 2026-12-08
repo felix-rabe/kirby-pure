@@ -157,7 +157,6 @@ sections:
       buttonBorderColor:
         type: color
         alpha: true
-        alpha: true
         label: Button Border Color
         default: "var(--color-primary)"
         placeholder: "Primary Color"
