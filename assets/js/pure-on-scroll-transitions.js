@@ -108,6 +108,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Replay the same reveal effect and timing after a client-side filter.
+  window.replayOnScrollTransitions = (elements) => {
+    const targets = Array.from(elements).filter(element =>
+      element.hasAttribute('data-on-scroll-transition')
+    );
+    if (!targets.length) return;
+
+    targets.forEach(element => {
+      element.style.transition = 'none';
+      element.classList.remove(defaultOptions.visibleClass);
+    });
+
+    // Commit the hidden state before restoring the global CSS transition.
+    targets.forEach(element => void element.offsetHeight);
+    targets.forEach(element => element.style.removeProperty('transition'));
+    showBatch(targets, defaultOptions);
+  };
+
   function observeBlocksChildren(options = {}) {
     const mergedOptions = { ...defaultOptions, ...options };
 
@@ -134,6 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const intersectingElements = entries
         .filter(entry =>
           entry.isIntersecting &&
+          !entry.target.classList.contains(mergedOptions.visibleClass) &&
           meetsVisibilityThreshold(entry.intersectionRatio)
         )
         .map(entry => entry.target);

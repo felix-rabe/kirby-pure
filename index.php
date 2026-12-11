@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/helpers/on-scroll-transition.php';
 require_once __DIR__ . '/helpers/asset.php';
+require_once __DIR__ . '/helpers/prefetch-cache.php';
 
 Kirby::plugin('kirbypure/core', [
     'blueprints' => [
@@ -68,6 +69,34 @@ Kirby::plugin('kirbypure/core', [
                     '/media/plugins/kirbypure/core/js/pure-on-scroll-transitions.js';
             }
 
+            $prefetchData = '';
+            if (in_array($contentType, ['html', 'text/html'], true) && site()->prefetchPages()->toBool()) {
+                $urls = [];
+                $pages = site()->pages()->index();
+                if ($home = site()->homePage()) {
+                    $pages = new Kirby\Cms\Pages([$home, ...$pages->values()]);
+                }
+                foreach ($pages as $candidate) {
+                    if (!purePrefetchEligible($candidate)) {
+                        continue;
+                    }
+                    if (kirby()->multilang()) {
+                        foreach (kirby()->languages() as $language) {
+                            $code = $language->code();
+                            if ($language->isDefault() || $candidate->translation($code)->exists()) {
+                                $urls[] = $candidate->url($code);
+                            }
+                        }
+                    } else {
+                        $urls[] = $candidate->url();
+                    }
+                }
+                $prefetchData = '<script type="application/json" id="pure-prefetch-pages">'
+                    . json_encode(array_values(array_unique($urls)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE)
+                    . '</script>' . PHP_EOL;
+                $javascript[] = '/media/plugins/kirbypure/core/js/pure-prefetch.js';
+            }
+
             // Version Pure's own assets from their original file contents.
             $assetUrl = static function (string $path): string {
                 $relative = preg_replace('~^/media/plugins/kirbypure/core/~', '', $path);
@@ -81,7 +110,7 @@ Kirby::plugin('kirbypure/core', [
             };
 
             $css = '';
-            $js = '';
+            $js = $prefetchData;
 
             foreach ($stylesheets as $path) {
                 $css .= css($assetUrl($path));
@@ -108,6 +137,8 @@ Kirby::plugin('kirbypure/core', [
                     $html
                 );
             }
+
+            purePrefetchCacheHeader($contentType, $data, $html);
 
             return $html;
         }

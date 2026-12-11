@@ -25,6 +25,7 @@ sections:
           ja: 日本語
           ko: 한국어
         default: en
+        required: true
         width: 1/4
         help: Will be used for the HTML **lang** attribute for **single-language sites**. Will be overwritten by Kirbys multilingual settings.
 
@@ -72,8 +73,19 @@ sections:
           fadeIn: Fade In
           fadeInSlideUp: Fade In + Slide Up
         default: none
+        required: true
         width: 1/4
         help: "The transition applied to **layout blocks** when they come into view while scrolling."
+
+      prefetchPages:
+        label: Prefetch Pages
+        type: toggle
+        default: false
+        width: 1/4
+        text:
+          - Off
+          - On
+        help: Preload linked pages HTML on hover or touch.
 
       customHeadContent:
         label: Custom Head Content

@@ -1,6 +1,6 @@
 # Kirby Pure
 
-![Kirby Pure](assets/icons/pure-hero-02.png)
+![Kirby Pure](assets/icons/pure-hero-03.png)
 
 > **Experimental Early Alpha Release**
 
@@ -28,7 +28,7 @@ Feed `kirby-pure.zip` and `kirby-pure-blocks.zip` to your AI agent and instruct 
 
 ## Requirements
 
-- Kirby 5
+- Kirby 6
 
 ## Installation
 
@@ -102,6 +102,17 @@ snippet('render/pure-image', [
 ```
 ```html
 <div <?= pureOnScrollAttribute($onScrollTransition) ?>>
+```
+
+### Prefetch Pages
+
+Enable **Prefetch Pages** in the Site Settings to preload linked published pages on hover or touch while retaining native browser navigation. The HTML will to be stored in the private browser cache for 60 seconds. 
+
+Exclude dynamic or sensitive pages and templates in `site/config/config.php` if needed:
+
+```php
+'kirbypure.core.prefetch.exclude.pages' => ['contact', 'account'],
+'kirbypure.core.prefetch.exclude.templates' => ['shop'],
 ```
 
 ## SEO and Indexing
