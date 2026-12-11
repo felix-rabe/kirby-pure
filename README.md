@@ -32,6 +32,16 @@ Feed `kirby-pure.zip` and `kirby-pure-blocks.zip` to your AI agent and instruct 
 
 ## Installation
 
+### Composer
+
+Run the following command from your Kirby project root:
+
+```bash
+composer require felix-rabe/kirby-pure
+```
+
+### Manual
+
 Copy this repository to:
 
 ```text
