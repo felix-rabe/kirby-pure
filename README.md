@@ -209,47 +209,6 @@ Run these commands only in a prepared deployment copy, preserving executable per
 
 Exclude the locally generated `media/` folder from the deployment ZIP. Kirby will regenerate it, including plugin assets, on the server with the appropriate permissions.
 
-## Structure
-
-```text
-kirby-pure/
-├── assets/
-│   ├── css/
-│   │   ├── pure.css
-│   │   ├── pure-layout.css
-│   │   ├── pure-fonts.css
-│   │   └── pure-on-scroll-transitions.css
-│   ├── fonts/
-│   │   └── TeX-Gyre-Heros/
-│   └── js/
-│       └── pure-on-scroll-transitions.js
-│
-├── blueprints/
-│   ├── sections/
-│   │   └── pure-page-seo.yml
-│   └── tabs/
-│       ├── pure-site-settings.yml
-│       └── pure-seo.yml
-│
-├── helpers/
-│   ├── on-scroll-transition.php
-│   └── asset.php
-│
-├── snippets/
-│   ├── pure-header.php
-│   ├── pure-footer.php
-│   ├── pure-variables.php
-│   ├── pure-seo.php
-│   ├── pure-custom-head-content.php
-│   └── pure-sitemap.php
-│
-├── .gitignore
-├── LICENSE
-├── composer.json
-├── index.css
-└── index.php
-```
-
 ## License
 
 MIT © 2026 Felix Rabe
