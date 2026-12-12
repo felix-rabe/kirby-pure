@@ -116,7 +116,7 @@ snippet('render/pure-image', [
 
 ### Prefetch Pages
 
-Enable **Prefetch Pages** in the Site Settings to preload linked published pages on hover or touch while retaining native browser navigation. The HTML will to be stored in the private browser cache for 60 seconds. 
+Enable `Prefetch Pages` in the Site Settings to preload linked published pages on hover or touch while retaining native browser navigation. The HTML will to be stored in the private browser cache for 60 seconds. 
 
 Exclude dynamic or sensitive pages and templates in `site/config/config.php` if needed:
 
@@ -194,16 +194,18 @@ Pure works without these plugins, but the following additions are recommended fo
 
 ### File Permissions
 
-When deploying a Kirby project as a ZIP archive, ensure correct Unix file permissions to prevent `403 Forbidden` errors on shared hosting environments.
-
-Directories should generally use `755` and regular files `644`:
+When deploying a Kirby project as a ZIP archive, ensure correct Unix file permissions to prevent `403 Forbidden` errors on shared hosting environments. Within the deployment copy, directories should generally use `755` and regular files `644`. Run the following commands from the Kirby project root, adjusting the plugin paths to match your project structure:
 
 ```bash
-find . -type d -not -path '*/.git*' -exec chmod 755 {} +
-find . -type f -not -path '*/.git/*' -exec chmod 644 {} +
-```
+cd site/plugins
 
-Run these commands only in a prepared deployment copy, preserving executable permissions where required.
+find kirby-pure kirby-pure-blocks your-project \
+  -name .git -prune -o -type d -exec chmod 755 {} +
+
+find kirby-pure kirby-pure-blocks your-project \
+  -name .git -prune -o -type f \
+  ! -perm -100 ! -perm -010 ! -perm -001 -exec chmod 644 {} +
+```
 
 ### Media Folder
 
