@@ -5,6 +5,7 @@ require_once __DIR__ . '/helpers/asset.php';
 require_once __DIR__ . '/helpers/prefetch-cache.php';
 
 Kirby::plugin('kirbypure/core', [
+
     'blueprints' => [
         'tabs/pure-site-settings' =>
             __DIR__ . '/blueprints/tabs/pure-site-settings.yml',
@@ -323,4 +324,4 @@ Kirby::plugin('kirbypure/core', [
             }
         ],
     ],
-]);
+], version: '0.2.0');
