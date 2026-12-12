@@ -116,7 +116,7 @@ snippet('render/pure-image', [
 
 ### Prefetch Pages
 
-Enable `Prefetch Pages` in the Site Settings to preload linked published pages on hover or touch while retaining native browser navigation. The HTML will to be stored in the private browser cache for 60 seconds. 
+Enable `Prefetch Pages` in the `Site Settings` to preload linked published pages on hover or touch while retaining native browser navigation. The HTML will to be stored in the private browser cache for 60 seconds. 
 
 Exclude dynamic or sensitive pages and templates in `site/config/config.php` if needed:
 
