@@ -76,6 +76,22 @@
     });
     return targets;
   }
+  // Initial document only: Ajax swaps retain this script rather than rerunning it.
+  if (['fade', 'crossfade'].includes(settings.transition) &&
+      settings.onScrollTransitions === false &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const duration = Math.max(0, Math.min(2000, Number(settings.duration) || 0));
+    const animations = duration ? fadeTargets().filter(node => node.animate).map(node =>
+      node.animate([{opacity:0}, {opacity:1}], {duration, easing:'ease-in-out'})
+    ) : [];
+    if (animations.length) {
+      const cancel = () => animations.forEach(animation => animation.cancel());
+      document.addEventListener('pure:beforeNavigate', cancel, {once:true});
+      Promise.allSettled(animations.map(animation => animation.finished)).then(() =>
+        document.removeEventListener('pure:beforeNavigate', cancel)
+      );
+    }
+  }
   function namePersistent() {
     const nodes = [...document.querySelectorAll(persistentSelector)].filter(n => !n.parentElement.closest(persistentSelector));
     return nodes.map((node,i) => {
@@ -120,6 +136,7 @@
       const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0,Math.min(2000,Number(options.duration ?? settings.duration)||0));
       const cross = mode === 'crossfade' && duration && typeof document.startViewTransition === 'function';
       const fade = duration && (mode === 'fade' || (mode === 'crossfade' && !cross));
+      const fadeIn = fade && !(mode === 'fade' && settings.onScrollTransitions === true);
       if (fade) await Promise.all(fadeTargets().map(node => { if(!node.animate)return; const a=node.animate([{opacity:1},{opacity:0}],{duration:duration/2,easing:'ease-in-out',fill:'forwards'});outgoing.push(a);return a.finished; }));
       const swap = async () => {
         Pure.destroy();
@@ -132,7 +149,7 @@
         const retained = [...document.body.querySelectorAll('script[src]')];
         next.body.querySelectorAll('script[src]').forEach(s=>s.remove());
         document.body.replaceChildren(...[...next.body.childNodes].map(n=>document.importNode(n,true)),...retained);
-        if (fade) { fadeStyle=document.createElement('style');fadeStyle.textContent='[data-pure-fade-incoming]{opacity:0}';document.head.append(fadeStyle);fadeTargets().forEach(node => { node.dataset.pureFadeIncoming = ''; }); }
+        if (fadeIn) { fadeStyle=document.createElement('style');fadeStyle.textContent='[data-pure-fade-incoming]{opacity:0}';document.head.append(fadeStyle);fadeTargets().forEach(node => { node.dataset.pureFadeIncoming = ''; }); }
         document.title = next.title;
         const meta = 'meta:not([charset]), link[rel="canonical"], link[rel="alternate"], script[type="application/ld+json"]';
         document.head.querySelectorAll(meta).forEach(n=>n.remove());
@@ -164,7 +181,7 @@
         try { await document.startViewTransition(async()=>{await swap();newNames=namePersistent();addRules(newNames);}).finished; }
         finally { restoreNames(oldNames);restoreNames(newNames);style.remove(); }
       } else {
-        if(fade) {
+        if(fadeIn) {
           await swap(); const nodes=fadeTargets(); const animations=nodes.map(node=>animate(node,[{opacity:0},{opacity:1}],duration/2)); nodes.forEach(node=>delete node.dataset.pureFadeIncoming); await Promise.all(animations);
         } else await swap();
       }

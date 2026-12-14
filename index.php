@@ -102,6 +102,7 @@ Kirby::plugin('kirbypure/core', [
                 if ($ajax) {
                     $prefetchData .= '<script type="application/json" id="pure-ajax-settings">' . json_encode([
                         'transition' => site()->ajaxPageTransition()->or('none')->value(),
+                        'onScrollTransitions' => site()->onScrollTransitions()->or('none')->value() !== 'none',
                         'duration' => max(100, min(2000, (int) site()->ajaxPageTransitionDuration()->or('300')->value()))
                     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>';
                     $javascript[] = '/media/plugins/kirbypure/core/js/pure-ajax.js';
