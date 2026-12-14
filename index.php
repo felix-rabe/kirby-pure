@@ -58,6 +58,7 @@ Kirby::plugin('kirbypure/core', [
              * Core JavaScript
              */
             $javascript = [];
+            $ajax = in_array($contentType, ['html', 'text/html'], true) && site()->ajaxNavigation()->toBool();
 
             /*
              * Optional on-scroll transitions
@@ -71,7 +72,7 @@ Kirby::plugin('kirbypure/core', [
             }
 
             $prefetchData = '';
-            if (in_array($contentType, ['html', 'text/html'], true) && site()->prefetchPages()->toBool()) {
+            if (in_array($contentType, ['html', 'text/html'], true) && (site()->prefetchPages()->toBool() || $ajax)) {
                 $urls = [];
                 $pages = site()->pages()->index();
                 if ($home = site()->homePage()) {
@@ -95,7 +96,16 @@ Kirby::plugin('kirbypure/core', [
                 $prefetchData = '<script type="application/json" id="pure-prefetch-pages">'
                     . json_encode(array_values(array_unique($urls)), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE)
                     . '</script>' . PHP_EOL;
-                $javascript[] = '/media/plugins/kirbypure/core/js/pure-prefetch.js';
+                if (site()->prefetchPages()->toBool()) {
+                    $javascript[] = '/media/plugins/kirbypure/core/js/pure-prefetch.js';
+                }
+                if ($ajax) {
+                    $prefetchData .= '<script type="application/json" id="pure-ajax-settings">' . json_encode([
+                        'transition' => site()->ajaxPageTransition()->or('none')->value(),
+                        'duration' => max(100, min(2000, (int) site()->ajaxPageTransitionDuration()->or('300')->value()))
+                    ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>';
+                    $javascript[] = '/media/plugins/kirbypure/core/js/pure-ajax.js';
+                }
             }
 
             // Version Pure's own assets from their original file contents.
@@ -324,4 +334,4 @@ Kirby::plugin('kirbypure/core', [
             }
         ],
     ],
-], version: '0.2.1');
+], version: '0.3.0');

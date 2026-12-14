@@ -1,0 +1,183 @@
+(() => {
+  const settings = JSON.parse(document.getElementById('pure-ajax-settings').textContent);
+  const allowed = new Set(JSON.parse(document.getElementById('pure-prefetch-pages').textContent).map(x => new URL(x, location.href).href));
+  const Pure = window.Pure ||= {};
+  const emit = (name, detail, cancelable = false) => document.dispatchEvent(new CustomEvent('pure:' + name, {detail, cancelable}));
+  const modules = () => [...(window.__pureModules || new Map()).values()];
+  Pure.destroy = () => modules().reverse().forEach(m => m.destroy());
+  Pure.init = () => modules().forEach(m => m.init());
+  let busy = false, current = location.href;
+  let customTransition = null;
+  Pure.setTransition = handler => {
+    if (handler !== null && typeof handler !== 'function') throw new TypeError('Expected a transition function or null');
+    customTransition = handler;
+  };
+  const positions = new Map();
+  const eligible = url => url.origin === location.origin && !url.search && allowed.has(url.href.split('#')[0]);
+  // Custom scripts explicitly opt in to a persistent, lifecycle-managed runtime.
+  const executable = doc => [...doc.querySelectorAll('script')].filter(s => !['application/json','application/ld+json'].includes(s.type));
+  const coreScript = (s, base) => s.hasAttribute('src') && /\/media\/plugins\/kirbypure\/(core|blocks)\//.test(new URL(s.getAttribute('src'),base).pathname);
+  const scriptKey = (s, base) => JSON.stringify([new URL(s.getAttribute('src'),base).href, s.type, s.integrity, s.crossOrigin, s.referrerPolicy, s.noModule]);
+  const managed = (s, base) => s.hasAttribute('src') && (coreScript(s,base) || s.hasAttribute('data-pure-ajax-managed')) && new URL(s.getAttribute('src'),base).origin === location.origin;
+  const loaded = new Map(executable(document).filter(s=>managed(s,location.href)).map(s=>[scriptKey(s,location.href),s]));
+  Pure.register = (name, module) => {
+    if (!name || typeof module.init !== 'function' || typeof module.destroy !== 'function') throw Error('Invalid Pure module');
+    const registry = window.__pureModules ||= new Map();
+    if (registry.has(name)) throw Error('Duplicate Pure module: '+name);
+    registry.set(name,module);
+  };
+  const styleNodes = doc => [...doc.querySelectorAll('head link[rel="stylesheet"], head style')];
+  const styleKey = (n,base) => JSON.stringify([n.tagName,[...n.attributes].map(a=>[a.name,a.name==='href'?new URL(a.value,base).href:a.value]).sort(),n.textContent]);
+  const waitLoad = (node, parent) => new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>done(false),10000);
+    function done(ok){clearTimeout(timer);node.onload=node.onerror=null;if(ok)resolve();else{node.remove();reject(Error('Asset load failed'));}}
+    node.onload=()=>done(true);node.onerror=()=>done(false);parent.append(node);
+  });
+  async function prepareStyles(next,base){
+    const old=styleNodes(document), pool=new Map(old.map(n=>[styleKey(n,location.href),n]));
+    const desired=[], staged=[];
+    try {
+      for(const source of styleNodes(next)){
+        const key=styleKey(source,base); let node=pool.get(key);
+        if(node){pool.delete(key);desired.push({node});continue;}
+        node=document.importNode(source,true);const media=node.getAttribute('media');node.media='not all';
+        if(node.tagName==='LINK')node.href=new URL(source.getAttribute('href'),base).href;
+        staged.push(node);desired.push({node,media,staged:true});
+        if(node.tagName==='LINK')await waitLoad(node,document.head);else document.head.append(node);
+      }
+      return {commit(){for(const n of old)if(!desired.some(x=>x.node===n))n.remove();for(const x of desired){if(x.staged){if(x.media===null)x.node.removeAttribute('media');else x.node.setAttribute('media',x.media);}document.head.append(x.node);}},cleanup(){staged.forEach(n=>n.remove());}};
+    }catch(e){staged.forEach(n=>n.remove());throw e;}
+  }
+  async function loadScripts(sources,base){
+    for(const source of sources){const key=scriptKey(source,base);if(loaded.has(key))continue;
+      const node=document.createElement('script');for(const a of source.attributes)node.setAttribute(a.name,a.value);
+      node.src=new URL(source.getAttribute('src'),base).href;node.async=false;
+      await waitLoad(node,document.head);loaded.set(key,node);
+    }
+  }
+  const attrs = (a,b) => { for (const x of [...a.attributes]) a.removeAttribute(x.name); for (const x of b.attributes) a.setAttribute(x.name,x.value); };
+  const animate = async (element, frames, duration) => { if (!duration || !element.animate) return; const animation = element.animate(frames,{duration,easing:'ease-in-out',fill:'forwards'}); try { await animation.finished; } finally { animation.cancel(); } };
+  const persistentSelector = '#site-header, [data-pure-transition-persist]';
+  // Fade content only. Split around nested persistent elements if necessary.
+  function fadeTargets() {
+    const targets = [];
+    function visit(node) {
+      if (node.matches(persistentSelector)) return;
+      if (node.querySelector(persistentSelector)) {
+        [...node.children].forEach(visit);
+      } else targets.push(node);
+    }
+    document.querySelectorAll('main, #site-footer, body > footer').forEach(node => {
+      if (!node.parentElement.closest('main, #site-footer, body > footer')) visit(node);
+    });
+    return targets;
+  }
+  function namePersistent() {
+    const nodes = [...document.querySelectorAll(persistentSelector)].filter(n => !n.parentElement.closest(persistentSelector));
+    return nodes.map((node,i) => {
+      const previous = node.style.getPropertyValue('view-transition-name');
+      const priority = node.style.getPropertyPriority('view-transition-name');
+      const name = node.id === 'site-header' ? 'pure-persist-header' : `pure-persist-${i}`;
+      node.style.setProperty('view-transition-name',name,'important');
+      return {node,previous,priority,name};
+    });
+  }
+  function restoreNames(entries) {
+    entries.forEach(({node,previous,priority}) => {
+      if(previous) node.style.setProperty('view-transition-name',previous,priority);
+      else node.style.removeProperty('view-transition-name');
+    });
+  }
+  function fallback(url, pop) { if (pop) location.reload(); else location.assign(url); }
+  async function navigate(value, options = {}) {
+    const url = new URL(value, location.href);
+    if (!eligible(url)) { fallback(url.href, options.pop); return false; }
+    if (busy) { fallback(url.href, options.pop); return false; }
+    const detail = {url: url.href, options, document: null};
+    if (!emit('beforeNavigate',detail,true)) return false;
+    busy = true;
+    let stagedStyles, committed=false, fadeStyle;
+    const outgoing=[];
+    try {
+      positions.set(current,[scrollX,scrollY]);
+      const response = await fetch(url.href.split('#')[0],{credentials:'same-origin',headers:{Accept:'text/html,application/xhtml+xml'}});
+      if (!response.ok || response.redirected || !response.headers.get('content-type')?.includes('text/html')) throw Error('Unsupported response');
+      const next = new DOMParser().parseFromString(await response.text(),'text/html');
+      if (!next.querySelector('main') || !document.querySelector('main') || !next.getElementById('pure-ajax-settings') || next.querySelector('base') || document.querySelector('base')) throw Error('Unsupported document');
+      const sources=executable(next);
+      if(executable(document).some(s=>!managed(s,current)) || sources.some(s=>!managed(s,url.href))) throw Error('Unmanaged script');
+      // Body styles are replaced with markup; head styles are staged before the swap.
+      if (next.querySelector('form') || document.querySelector('form')) throw Error('Form page');
+      detail.document = next;
+      if (!emit('beforeSwap',detail,true)) return false;
+      stagedStyles=await prepareStyles(next,url.href);
+      const mode = options.transition ?? settings.transition;
+      const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0,Math.min(2000,Number(options.duration ?? settings.duration)||0));
+      const cross = mode === 'crossfade' && duration && typeof document.startViewTransition === 'function';
+      const fade = duration && (mode === 'fade' || (mode === 'crossfade' && !cross));
+      if (fade) await Promise.all(fadeTargets().map(node => { if(!node.animate)return; const a=node.animate([{opacity:1},{opacity:0}],{duration:duration/2,easing:'ease-in-out',fill:'forwards'});outgoing.push(a);return a.finished; }));
+      const swap = async () => {
+        Pure.destroy();
+        stagedStyles.commit(); committed=true;
+        if (!options.pop) history.pushState({pure:true},'',url.href);
+        current = url.href;
+        attrs(document.documentElement,next.documentElement);
+        attrs(document.body,next.body);
+        // Scripts are already loaded; retain their original nodes and replace markup only.
+        const retained = [...document.body.querySelectorAll('script[src]')];
+        next.body.querySelectorAll('script[src]').forEach(s=>s.remove());
+        document.body.replaceChildren(...[...next.body.childNodes].map(n=>document.importNode(n,true)),...retained);
+        if (fade) { fadeStyle=document.createElement('style');fadeStyle.textContent='[data-pure-fade-incoming]{opacity:0}';document.head.append(fadeStyle);fadeTargets().forEach(node => { node.dataset.pureFadeIncoming = ''; }); }
+        document.title = next.title;
+        const meta = 'meta:not([charset]), link[rel="canonical"], link[rel="alternate"], script[type="application/ld+json"]';
+        document.head.querySelectorAll(meta).forEach(n=>n.remove());
+        next.head.querySelectorAll(meta).forEach(n=>document.head.append(document.importNode(n,true)));
+        await loadScripts(sources,url.href);
+        emit('afterSwap',detail);
+        Pure.init();
+        const pos = options.pop ? positions.get(current) : null;
+        if (pos) scrollTo(...pos); else if (url.hash) { let target; try { target=document.getElementById(decodeURIComponent(url.hash.slice(1))); } catch {} if(target) target.scrollIntoView(); else scrollTo(0,0); } else scrollTo(0,0);
+      };
+      if (mode === 'custom' && duration && customTransition) {
+        let active = true, swapPromise;
+        const update = () => {
+          if (!active) return Promise.reject(Error('Transition has ended'));
+          return swapPromise ||= swap();
+        };
+        try {
+          await customTransition({ ...detail, duration, swap: update });
+          await update();
+        } finally {
+          active = false;
+          if (swapPromise) await swapPromise;
+        }
+      } else if (cross) {
+        const oldNames=namePersistent(); let newNames=[];
+        const style=document.createElement('style'); style.textContent=`::view-transition-old(root),::view-transition-new(root){animation-duration:${duration}ms;animation-timing-function:ease-in-out}`;document.head.append(style);
+        const addRules = entries => { for(const {name} of entries) style.textContent += `::view-transition-group(${name}){animation:none;z-index:1}::view-transition-old(${name}){animation:none;opacity:0}::view-transition-new(${name}){animation:none;opacity:1}`; };
+        addRules(oldNames);
+        try { await document.startViewTransition(async()=>{await swap();newNames=namePersistent();addRules(newNames);}).finished; }
+        finally { restoreNames(oldNames);restoreNames(newNames);style.remove(); }
+      } else {
+        if(fade) {
+          await swap(); const nodes=fadeTargets(); const animations=nodes.map(node=>animate(node,[{opacity:0},{opacity:1}],duration/2)); nodes.forEach(node=>delete node.dataset.pureFadeIncoming); await Promise.all(animations);
+        } else await swap();
+      }
+      emit('afterNavigate',detail); return true;
+    } catch(error) { console.warn('Pure Ajax: native fallback',error); fallback(url.href,options.pop || current===url.href); return false; }
+    finally { outgoing.forEach(a=>a.cancel());fadeStyle?.remove();document.querySelectorAll('[data-pure-fade-incoming]').forEach(node=>delete node.dataset.pureFadeIncoming);if(stagedStyles && !committed)stagedStyles.cleanup(); busy=false; }
+  }
+  Pure.navigate = navigate;
+  document.addEventListener('click',event=>{
+    if(event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const a=event.target instanceof Element && event.target.closest('a[href]');
+    if(!a || a.closest('[data-no-ajax], [data-pure-no-ajax]') || a.hasAttribute('download') || (a.target && a.target!=='_self') || a.relList.contains('external')) return;
+    const url=new URL(a.href,location.href);
+    // Ignore clicks on the current page; preserve native fragment navigation.
+    if (url.href === location.href && !url.hash && eligible(url)) { event.preventDefault(); return; }
+    if(!eligible(url) || url.href.split('#')[0]===location.href.split('#')[0]) return;
+    event.preventDefault(); navigate(url.href);
+  });
+  history.scrollRestoration='manual';
+  window.addEventListener('popstate',()=>{ if(location.href.split('#')[0]===current.split('#')[0]) {current=location.href;return;} navigate(location.href,{pop:true,transition:'none'}); });
+})();

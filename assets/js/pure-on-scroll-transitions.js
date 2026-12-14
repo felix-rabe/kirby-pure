@@ -1,4 +1,5 @@
-document.addEventListener('DOMContentLoaded', () => {
+(() => {
+function mount(scope) {
 
   // Remove nested transition attributes
   document.querySelectorAll('[data-on-scroll-transition]').forEach(parent => {
@@ -127,6 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   function observeBlocksChildren(options = {}) {
+    if (scope.disposed) return;
     const mergedOptions = { ...defaultOptions, ...options };
 
     const thresholds = Array.isArray(mergedOptions.threshold)
@@ -147,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
       threshold: mergedOptions.threshold
     };
 
-    const observer = new IntersectionObserver((entries, observer) => {
+    const observer = scope.observer(IntersectionObserver, (entries, observer) => {
 
       const intersectingElements = entries
         .filter(entry =>
@@ -236,8 +238,8 @@ document.addEventListener('DOMContentLoaded', () => {
         element.style.transitionDelay = `${delay}ms`;
       });
 
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
+      scope.frame(() => {
+        scope.frame(() => {
           sortedInitialElements.forEach(element => {
             element.classList.add(
               mergedOptions.visibleClass
@@ -281,7 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
         0
       );
 
-      window.setTimeout(
+      scope.timeout(
         startObservingRemaining,
         maxInitialDelay + mergedOptions.delayIncrement
       );
@@ -294,8 +296,8 @@ document.addEventListener('DOMContentLoaded', () => {
    * Wait two frames before initialization so browsers such as Safari
    * have time to restore the previous scroll position after reload.
    */
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
+  scope.frame(() => {
+    scope.frame(() => {
       /*
        * Organizers can still be settling their initial geometry while
        * self-hosted videos receive their metadata. If an organizer exposes
@@ -319,4 +321,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   window.observeBlocksChildren = observeBlocksChildren;
 
-});
+}
+
+const registry = window.__pureModules ||= new Map();
+let current;
+const module = { init() {
+  module.destroy();
+  const scope = current = { disposed: false, cleanups: [],
+    listen(target, type, callback, options) { target.addEventListener(type, callback, options); this.cleanups.push(() => target.removeEventListener(type, callback, options)); },
+    observer(Type, callback, options) { const observer = new Type((...args) => { if (!this.disposed) callback(...args); }, options); this.cleanups.push(() => observer.disconnect()); return observer; },
+    frame(callback) { return requestAnimationFrame((...args) => { if (!this.disposed) callback(...args); }); },
+    timeout(callback, delay) { return setTimeout(() => { if (!this.disposed) callback(); }, delay); }
+  };
+  mount(scope);
+}, destroy() { if (!current) return; current.disposed = true; for (const cleanup of current.cleanups.reverse()) { try { cleanup(); } catch (error) { console.error(error); } } current = null; } };
+registry.set('on-scroll-transitions', module);
+if (false || document.readyState !== 'loading') module.init();
+else document.addEventListener('DOMContentLoaded', () => module.init(), { once: true });
+})();

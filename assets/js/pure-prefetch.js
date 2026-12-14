@@ -70,6 +70,8 @@
             start(url);
         }, delay);
     }
+    const Pure = window.Pure ||= {};
+    Pure.prefetch = value => { const url = key(value); if (url && allowed.has(url) && url !== key(location.href)) schedule(url, 0); };
     document.addEventListener('pointerover', event => {
         if (event.pointerType !== 'mouse') return;
         const link = linkFor(event.target);

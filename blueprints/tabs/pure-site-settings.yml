@@ -64,6 +64,64 @@ sections:
         width: 1/4
         help: "CSS thickness, e.g. **1px**, **0.05em** or **auto**."
 
+      customHeadContent:
+        label: Custom Head Content
+        type: textarea
+        buttons: false
+        spellcheck: false
+        font: monospace
+        placeholder: |
+          <meta name="google-site-verification" content="...">
+          <script> // Custom JavaScript </script>
+        width: 1/4
+
+      navigationHeadline:
+        type: headline
+        label: Navigation & Transitions
+
+      prefetchPages:
+        label: Prefetch Pages
+        type: toggle
+        default: false
+        width: 1/4
+        text:
+          - Off
+          - On
+        help: Preload linked pages HTML on hover or touch.
+
+      ajaxNavigation:
+        label: Ajax Navigation
+        type: toggle
+        default: false
+        width: 1/4
+        text: ["Off", "On"]
+        help: Navigate without a full page reload.
+
+      ajaxPageTransition:
+        label: Ajax Page Transition
+        type: select
+        default: none
+        required: true
+        width: 1/4
+        options:
+          none: None
+          fade: Fade
+          crossfade: Crossfade
+          custom: Custom
+        help: Applied when Ajax Navigation is enabled.
+
+      ajaxPageTransitionDuration:
+        label: Ajax Page Transition Duration
+        type: number
+        default: 300
+        placeholder: 300
+        min: 100
+        max: 2000
+        step: 50
+        after: ms
+        width: 1/4
+        help: Transition duration in milliseconds.
+
       onScrollTransitions:
         label: On Scroll Transitions
         type: select
@@ -76,27 +134,6 @@ sections:
         required: true
         width: 1/4
         help: "The transition applied to **layout blocks** when they come into view while scrolling."
-
-      prefetchPages:
-        label: Prefetch Pages
-        type: toggle
-        default: false
-        width: 1/4
-        text:
-          - Off
-          - On
-        help: Preload linked pages HTML on hover or touch.
-
-      customHeadContent:
-        label: Custom Head Content
-        type: textarea
-        buttons: false
-        spellcheck: false
-        font: monospace
-        placeholder: |
-          <meta name="google-site-verification" content="...">
-          <script> // Custom JavaScript </script>
-        width: 1/4
 
       colorsHeadline:
         type: headline

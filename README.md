@@ -116,7 +116,7 @@ snippet('render/pure-image', [
 
 ### Prefetch Pages
 
-Enable `Prefetch Pages` in the `Site Settings` to preload linked published pages on hover or touch while retaining native browser navigation. The HTML will to be stored in the private browser cache for 60 seconds. 
+Enable `Prefetch Pages` in the `Site Settings` to preload linked published pages on hover or touch independently of Ajax Navigation. The HTML will be stored in the private browser cache for 60 seconds. 
 
 Exclude dynamic or sensitive pages and templates in `site/config/config.php` if needed:
 
@@ -124,6 +124,58 @@ Exclude dynamic or sensitive pages and templates in `site/config/config.php` if 
 'kirbypure.core.prefetch.exclude.pages' => ['contact', 'account'],
 'kirbypure.core.prefetch.exclude.templates' => ['shop'],
 ```
+
+### Ajax Navigation
+
+Enable `Ajax Navigation` in `Site Settings → Navigation & Transitions` (off by default, independent of Prefetch). Choose None, Fade, Crossfade (Fade fallback) or Custom, and set the total duration (default: 300 ms). Reduced motion disables animation.
+
+#### Project Integration
+
+Pure replaces the body and handles assets, metadata and history. Use the Pure document structure with a `main` element. Custom scripts must support repeated initialization and cleanup; `DOMContentLoaded` alone is not sufficient.
+
+Mark compatible same-origin scripts as managed:
+
+```php
+<?= str_replace('<script ', '<script data-pure-ajax-managed ',
+    pureJs('your-project', 'js/your-project.js')) ?>
+```
+
+Register custom modules with a unique name:
+
+```js
+const module = { init, destroy };
+(window.__pureModules ||= new Map()).set('project:block', module);
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init, { once: true });
+} else {
+  init();
+}
+```
+
+`init()` must be idempotent, query the current DOM and handle absent or multiple blocks. `destroy()` must clean up listeners, observers, timers and instances. Scope custom CSS to the page or block.
+
+#### Custom Navigation
+
+Register an async transition in a managed project script:
+
+```js
+Pure.setTransition(async ({ swap, duration }) => {
+  await animateOut(duration / 2);
+  await swap();
+  await animateIn(duration / 2);
+});
+```
+
+Animation functions are project-defined. Await `swap()` to replace the DOM; Pure ensures a single swap. Without a handler, or with reduced motion, Custom behaves like None. `Pure.setTransition(null)` clears the handler.
+
+- `Pure.navigate(url, { transition: 'none', duration: 300 })` — use native navigation if unavailable.
+- Events on `document`: `pure:beforeNavigate`, `pure:beforeSwap` (cancelable), `pure:afterSwap`, `pure:afterNavigate`. Detail: `url`, `options`, parsed destination `document` when available. Events are synchronous.
+- `data-pure-transition-persist` — exclude matching elements on both pages from animation (not DOM replacement). The standard header is excluded automatically.
+- `data-pure-no-ajax` — opt out of intercepted link navigation on a link or ancestor.
+
+Prefetch exclusions also apply to Ajax. Forms, unmanaged scripts, unsupported documents, redirects and errors fall back to native navigation. Current-page clicks are ignored; anchors, query links and downloads retain native behavior. Custom navigation calls must respect project exclusions.
+
+Test custom blocks, transitions, history and repeated navigation in Safari, Chrome and Firefox before deployment. Ajax is experimental in 0.3.0.
 
 ## SEO and Indexing
 
