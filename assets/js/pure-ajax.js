@@ -16,7 +16,20 @@
   const coreScript = (s, base) => s.hasAttribute('src') && /\/media\/plugins\/kirbypure\/(core|blocks)\//.test(new URL(s.getAttribute('src'),base).pathname);
   const scriptKey = (s, base) => JSON.stringify([new URL(s.getAttribute('src'),base).href, s.type, s.integrity, s.crossOrigin, s.referrerPolicy, s.noModule]);
   const managed = (s, base) => s.hasAttribute('src') && (coreScript(s,base) || s.hasAttribute('data-pure-ajax-managed')) && new URL(s.getAttribute('src'),base).origin === location.origin;
-  const loaded = new Map(executable(document).filter(s=>managed(s,location.href)).map(s=>[scriptKey(s,location.href),s]));
+  const loaded = new Map();
+  // This script can execute before the parser reaches later managed scripts.
+  // Capture the complete initial document once parsing and deferred scripts finish.
+  const rememberInitialScripts = () => {
+    for (const s of executable(document)) {
+      if (managed(s, location.href)) loaded.set(scriptKey(s, location.href), s);
+    }
+  };
+  const initialScriptsReady = new Promise(resolve => {
+    const ready = () => { rememberInitialScripts(); resolve(); };
+    if (document.readyState === 'complete') ready();
+    else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ready, { once: true });
+    else window.addEventListener('load', ready, { once: true });
+  });
   const styleNodes = doc => [...doc.querySelectorAll('head link[rel="stylesheet"], head style')];
   const styleKey = (n,base) => JSON.stringify([n.tagName,[...n.attributes].map(a=>[a.name,a.name==='href'?new URL(a.value,base).href:a.value]).sort(),n.textContent]);
   const waitLoad = (node, parent) => new Promise((resolve,reject)=>{
@@ -90,6 +103,7 @@
     let stagedStyles, committed=false, fadeStyle;
     const outgoing=[];
     try {
+      await initialScriptsReady;
       positions.set(current,[scrollX,scrollY]);
       const response = await fetch(url.href.split('#')[0],{credentials:'same-origin',headers:{Accept:'text/html,application/xhtml+xml'}});
       if (!response.ok || response.redirected || !response.headers.get('content-type')?.includes('text/html')) throw Error('Unsupported response');
