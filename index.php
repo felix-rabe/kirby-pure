@@ -141,6 +141,11 @@ Kirby::plugin('kirbypure/core', [
                 $html
             );
 
+            if (in_array($contentType, ['html', 'text/html'], true)) {
+                $runtime = js($assetUrl('/media/plugins/kirbypure/core/js/pure-runtime.js'));
+                $html = preg_replace_callback('~<head\b[^>]*>~i', static fn ($match) => $match[0] . $runtime . PHP_EOL, $html, 1);
+            }
+
             if ($js !== '') {
                 $html = str_replace(
                     '</body>',

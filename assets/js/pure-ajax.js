@@ -3,9 +3,6 @@
   const allowed = new Set(JSON.parse(document.getElementById('pure-prefetch-pages').textContent).map(x => new URL(x, location.href).href));
   const Pure = window.Pure ||= {};
   const emit = (name, detail, cancelable = false) => document.dispatchEvent(new CustomEvent('pure:' + name, {detail, cancelable}));
-  const modules = () => [...(window.__pureModules || new Map()).values()];
-  Pure.destroy = () => modules().reverse().forEach(m => m.destroy());
-  Pure.init = () => modules().forEach(m => m.init());
   let busy = false, current = location.href;
   let customTransition = null;
   Pure.setTransition = handler => {
@@ -20,12 +17,6 @@
   const scriptKey = (s, base) => JSON.stringify([new URL(s.getAttribute('src'),base).href, s.type, s.integrity, s.crossOrigin, s.referrerPolicy, s.noModule]);
   const managed = (s, base) => s.hasAttribute('src') && (coreScript(s,base) || s.hasAttribute('data-pure-ajax-managed')) && new URL(s.getAttribute('src'),base).origin === location.origin;
   const loaded = new Map(executable(document).filter(s=>managed(s,location.href)).map(s=>[scriptKey(s,location.href),s]));
-  Pure.register = (name, module) => {
-    if (!name || typeof module.init !== 'function' || typeof module.destroy !== 'function') throw Error('Invalid Pure module');
-    const registry = window.__pureModules ||= new Map();
-    if (registry.has(name)) throw Error('Duplicate Pure module: '+name);
-    registry.set(name,module);
-  };
   const styleNodes = doc => [...doc.querySelectorAll('head link[rel="stylesheet"], head style')];
   const styleKey = (n,base) => JSON.stringify([n.tagName,[...n.attributes].map(a=>[a.name,a.name==='href'?new URL(a.value,base).href:a.value]).sort(),n.textContent]);
   const waitLoad = (node, parent) => new Promise((resolve,reject)=>{

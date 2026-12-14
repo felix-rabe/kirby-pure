@@ -50,7 +50,8 @@ function pureCss(string $plugin, string $path): string
     return pureAsset($plugin, $path, 'css');
 }
 
-function pureJs(string $plugin, string $path): string
+function pureJs(string $plugin, string $path, bool $ajax = false): string
 {
-    return pureAsset($plugin, $path, 'js');
+    $tag = pureAsset($plugin, $path, 'js');
+    return $ajax ? str_replace('<script ', '<script data-pure-ajax-managed ', $tag) : $tag;
 }

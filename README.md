@@ -127,36 +127,27 @@ Exclude dynamic or sensitive pages and templates in `site/config/config.php` if 
 
 ### Ajax Navigation
 
-Enable `Ajax Navigation` in `Site Settings → Navigation & Transitions` (off by default, independent of Prefetch). Choose None, Fade, Crossfade (Fade fallback) or Custom, and set the total duration (default: 300 ms). Reduced motion disables animation.
+Enable `Ajax Navigation` in the `Site Settings` (off by default, independent of Prefetch Pages). Choose `None`, `Fade`, `Crossfade` or `Custom` (default duration: 300 ms). Use the Pure document structure with a `main` element.
 
 #### Project Integration
 
-Pure replaces the body and handles assets, metadata and history. Use the Pure document structure with a `main` element. Custom scripts must support repeated initialization and cleanup; `DOMContentLoaded` alone is not sufficient.
-
-Mark compatible same-origin scripts as managed:
+Load Ajax-compatible scripts:
 
 ```php
-<?= str_replace('<script ', '<script data-pure-ajax-managed ',
-    pureJs('your-project', 'js/your-project.js')) ?>
+pureJs('your-project', 'js/your-project.js', ajax: true);
 ```
 
-Register custom modules with a unique name:
+Register your component with a unique name and functions to initialize and clean it up on page changes:
 
 ```js
-const module = { init, destroy };
-(window.__pureModules ||= new Map()).set('project:block', module);
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', init, { once: true });
-} else {
-  init();
-}
+Pure.register('your-component', { init, destroy });
 ```
 
-`init()` must be idempotent, query the current DOM and handle absent or multiple blocks. `destroy()` must clean up listeners, observers, timers and instances. Scope custom CSS to the page or block.
+Registration also works with Ajax disabled.
 
-#### Custom Navigation
+#### Custom Transitions
 
-Register an async transition in a managed project script:
+Select `Custom` and define your own transition in a managed project script:
 
 ```js
 Pure.setTransition(async ({ swap, duration }) => {
@@ -166,16 +157,25 @@ Pure.setTransition(async ({ swap, duration }) => {
 });
 ```
 
-Animation functions are project-defined. Await `swap()` to replace the DOM; Pure ensures a single swap. Without a handler, or with reduced motion, Custom behaves like None. `Pure.setTransition(null)` clears the handler.
+Provide your own animation functions. Without a registered handler, `Custom` behaves like `None`.
 
-- `Pure.navigate(url, { transition: 'none', duration: 300 })` — use native navigation if unavailable.
-- Events on `document`: `pure:beforeNavigate`, `pure:beforeSwap` (cancelable), `pure:afterSwap`, `pure:afterNavigate`. Detail: `url`, `options`, parsed destination `document` when available. Events are synchronous.
-- `data-pure-transition-persist` — exclude matching elements on both pages from animation (not DOM replacement). The standard header is excluded automatically.
-- `data-pure-no-ajax` — opt out of intercepted link navigation on a link or ancestor.
+#### HTML Attributes
 
-Prefetch exclusions also apply to Ajax. Forms, unmanaged scripts, unsupported documents, redirects and errors fall back to native navigation. Current-page clicks are ignored; anchors, query links and downloads retain native behavior. Custom navigation calls must respect project exclusions.
+| Attribute | Purpose |
+| --- | --- |
+| `data-pure-ajax-managed` | Mark Ajax-compatible scripts. |
+| `data-pure-no-ajax` | Exclude links or containers from Ajax navigation. |
+| `data-pure-transition-persist` | Exclude elements from built-in animations, not DOM replacement. |
 
-Test custom blocks, transitions, history and repeated navigation in Safari, Chrome and Firefox before deployment. Ajax is experimental in 0.3.0.
+The standard site header is automatically excluded from built-in animations.
+
+#### JavaScript API
+
+- `Pure.navigate(url, options)` — navigate programmatically, respecting project exclusions.
+- `Pure.setTransition(null)` — remove a custom transition.
+- Events on `document`: `pure:beforeNavigate`, `pure:beforeSwap` (cancelable), `pure:afterSwap`, `pure:afterNavigate`.
+
+Prefetch exclusions also apply to Ajax. Unsupported navigation falls back to a full reload. Crossfade falls back to Fade; reduced motion disables animations. Ajax is experimental; test before deployment.
 
 ## SEO and Indexing
 
