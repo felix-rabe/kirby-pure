@@ -136,8 +136,12 @@
       const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0,Math.min(2000,Number(options.duration ?? settings.duration)||0));
       const cross = mode === 'crossfade' && duration && typeof document.startViewTransition === 'function';
       const fade = duration && (mode === 'fade' || (mode === 'crossfade' && !cross));
+      const skipInitialReveal = mode === 'crossfade' && duration;
       const fadeIn = fade && !(mode === 'fade' && settings.onScrollTransitions === true);
       if (fade) await Promise.all(fadeTargets().map(node => { if(!node.animate)return; const a=node.animate([{opacity:1},{opacity:0}],{duration:duration/2,easing:'ease-in-out',fill:'forwards'});outgoing.push(a);return a.finished; }));
+      if (mode === 'followOnScroll' && duration && settings.onScrollTransitions) {
+        await Pure.onScrollExit?.(duration, outgoing, persistentSelector);
+      }
       const swap = async () => {
         Pure.destroy();
         stagedStyles.commit(); committed=true;
@@ -156,9 +160,34 @@
         next.head.querySelectorAll(meta).forEach(n=>document.head.append(document.importNode(n,true)));
         await loadScripts(sources,url.href);
         emit('afterSwap',detail);
-        Pure.init();
+        if (!skipInitialReveal) Pure.init();
         const pos = options.pop ? positions.get(current) : null;
         if (pos) scrollTo(...pos); else if (url.hash) { let target; try { target=document.getElementById(decodeURIComponent(url.hash.slice(1))); } catch {} if(target) target.scrollIntoView(); else scrollTo(0,0); } else scrollTo(0,0);
+        if (skipInitialReveal) {
+          Pure.init();
+          // Measure the final layout, not the translated hidden state. Disable
+          // CSS transitions while committing the incoming viewport snapshot.
+          const targets = [...document.querySelectorAll('[data-on-scroll-transition]:not(.visible)')];
+          const saved = targets.map(node => ({node,
+            transition: node.style.getPropertyValue('transition'),
+            priority: node.style.getPropertyPriority('transition')
+          }));
+          saved.forEach(({node}) => {
+            node.style.setProperty('transition', 'none', 'important');
+            node.classList.add('visible');
+          });
+          const outside = targets.filter(node => {
+            const rect = node.getBoundingClientRect();
+            return !(rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth);
+          });
+          outside.forEach(node => node.classList.remove('visible'));
+          // Flush the final states before restoring the normal scroll transitions.
+          void document.documentElement.offsetHeight;
+          saved.forEach(({node, transition, priority}) => {
+            if (transition) node.style.setProperty('transition', transition, priority);
+            else node.style.removeProperty('transition');
+          });
+        }
       };
       if (mode === 'custom' && duration && customTransition) {
         let active = true, swapPromise;

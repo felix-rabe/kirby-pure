@@ -93,6 +93,29 @@ function mount(scope) {
     );
   }
 
+  // Ajax uses the same ordering and stagger as the reveal sequence.
+  window.Pure.onScrollExit = (duration, outgoing, persistentSelector) => {
+    const elements = sortElements([...document.querySelectorAll('[data-on-scroll-transition].visible')].filter(element => {
+      if (!element.animate || element.closest(persistentSelector) || element.querySelector(persistentSelector)) return false;
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
+    }));
+    return Promise.all(elements.map((element, index) => {
+      const effect = element.dataset.onScrollTransition;
+      const computed = getComputedStyle(element);
+      const from = {opacity: computed.opacity, transform: computed.transform};
+      const to = {opacity: 0, transform: computed.transform};
+      if (effect === 'fadeInSlideUp') to.transform = `translateY(-20px) ${computed.transform === 'none' ? '' : computed.transform}`.trim();
+      const animation = element.animate([from, to], {
+        duration: effect === 'stagger' ? 0 : duration,
+        delay: Math.max(0, getDelay(element, index, elements.length, defaultOptions)),
+        easing: 'ease-out', fill: 'both'
+      });
+      outgoing.push(animation);
+      return animation.finished;
+    }));
+  };
+
   function showBatch(elements, options) {
     const sortedElements = sortElements([...elements]);
 

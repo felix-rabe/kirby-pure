@@ -127,7 +127,9 @@ Exclude dynamic or sensitive pages and templates in `site/config/config.php` if 
 
 ### Ajax Navigation
 
-Enable `Ajax Navigation` in the `Site Settings` (off by default, independent of Prefetch Pages). Choose `None`, `Fade`, `Crossfade` or `Custom` (default duration: 300 ms). Use the Pure document structure with a `main` element.
+Enable `Ajax Navigation` in the `Site Settings` (off by default, independent of Prefetch Pages). Choose `None`, `Fade`, `Crossfade`, `Follow On-Scroll` or `Custom` (default duration: 300 ms). Use the Pure document structure with a `main` element.
+
+`Follow On-Scroll` animates visible outgoing elements individually using the configured On Scroll Transitions effect and stagger. Incoming elements use the regular reveal sequence. With On Scroll Transitions set to `None`, it behaves like Ajax `None`. `Crossfade` skips the initial reveal for visible incoming elements; later elements still reveal on scroll.
 
 #### Project Integration
 

@@ -107,8 +107,9 @@ sections:
           none: None
           fade: Fade
           crossfade: Crossfade
+          followOnScroll: Follow On-Scroll
           custom: Custom
-        help: Applied when Ajax Navigation is enabled.
+        help: Applied when Ajax Navigation is enabled. Follow On-Scroll uses the On Scroll Transitions setting for outgoing and incoming elements.
 
       ajaxPageTransitionDuration:
         label: Ajax Page Transition Duration
