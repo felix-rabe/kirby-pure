@@ -5,6 +5,102 @@
   const emit = (name, detail, cancelable = false) => document.dispatchEvent(new CustomEvent('pure:' + name, {detail, cancelable}));
   let busy = false, current = location.href;
   let customTransition = null;
+
+  let loadingTimer = null;
+  let loadingStyle = null;
+  let loadingCircle = null;
+  let pointerX = innerWidth / 2;
+  let pointerY = innerHeight / 2;
+
+  document.addEventListener('pointermove', event => {
+    pointerX = event.clientX;
+    pointerY = event.clientY;
+
+    if (loadingCircle?.classList.contains('at-pointer')) {
+      loadingCircle.style.left = pointerX + 'px';
+      loadingCircle.style.top = pointerY + 'px';
+    }
+  }, { passive: true });
+
+  function stopLoadingIndicator() {
+    clearTimeout(loadingTimer);
+    loadingTimer = null;
+    loadingStyle?.remove();
+    loadingCircle?.remove();
+    loadingStyle = null;
+    loadingCircle = null;
+  }
+
+  function startLoadingIndicator() {
+    stopLoadingIndicator();
+
+    loadingTimer = setTimeout(() => {
+      const desktop = matchMedia(
+        '(hover: hover) and (pointer: fine)'
+      ).matches;
+
+      loadingStyle = document.createElement('style');
+
+      loadingStyle.textContent = `
+        @keyframes pure-loading-spin {
+          to { transform: rotate(360deg); }
+        }
+
+        #pure-loading-indicator {
+          position: fixed;
+          top: 50%;
+          left: 50%;
+          width: 20px;
+          height: 20px;
+          transform: translate(-50%, -50%);
+          mix-blend-mode: difference;
+          pointer-events: none;
+          z-index: 2147483647;
+        }
+
+        #pure-loading-indicator::before {
+          content: '';
+          display: block;
+          width: 100%;
+          height: 100%;
+          box-sizing: border-box;
+          border: 2px solid white;
+          border-right-color: transparent;
+          border-radius: 50%;
+          animation: pure-loading-spin 0.8s linear infinite;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          #pure-loading-indicator::before {
+            animation: none;
+          }
+        }
+      `;
+
+      if (desktop) {
+        loadingStyle.textContent += `
+          html, html * {
+            cursor: none !important;
+          }
+        `;
+      }
+
+      loadingCircle = document.createElement('div');
+      loadingCircle.id = 'pure-loading-indicator';
+      loadingCircle.setAttribute('role', 'status');
+      loadingCircle.setAttribute('aria-label', 'Loading');
+
+      if (desktop) {
+        loadingCircle.classList.add('at-pointer');
+        loadingCircle.style.left = pointerX + 'px';
+        loadingCircle.style.top = pointerY + 'px';
+      }
+
+      document.head.append(loadingStyle);
+      document.body.append(loadingCircle);
+    }, 1000);
+  }
+
   Pure.setTransition = handler => {
     if (handler !== null && typeof handler !== 'function') throw new TypeError('Expected a transition function or null');
     customTransition = handler;
@@ -115,6 +211,7 @@
     const detail = {url: url.href, options, document: null};
     if (!emit('beforeNavigate',detail,true)) return false;
     busy = true;
+    startLoadingIndicator();
     let stagedStyles, committed=false, fadeStyle;
     const outgoing=[];
     try {
@@ -131,6 +228,7 @@
       detail.document = next;
       if (!emit('beforeSwap',detail,true)) return false;
       stagedStyles=await prepareStyles(next,url.href);
+      stopLoadingIndicator();
       const mode = options.transition ?? settings.transition;
       const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0,Math.min(2000,Number(options.duration ?? settings.duration)||0));
       const cross = mode === 'crossfade' && duration && typeof document.startViewTransition === 'function';
@@ -215,7 +313,7 @@
       }
       emit('afterNavigate',detail); return true;
     } catch(error) { console.warn('Pure Seamless Navigation: native fallback',error); fallback(url.href,options.pop || current===url.href); return false; }
-    finally { outgoing.forEach(a=>a.cancel());fadeStyle?.remove();document.querySelectorAll('[data-pure-fade-incoming]').forEach(node=>delete node.dataset.pureFadeIncoming);if(stagedStyles && !committed)stagedStyles.cleanup(); busy=false; }
+    finally { stopLoadingIndicator(); outgoing.forEach(a=>a.cancel());fadeStyle?.remove();document.querySelectorAll('[data-pure-fade-incoming]').forEach(node=>delete node.dataset.pureFadeIncoming);if(stagedStyles && !committed)stagedStyles.cleanup(); busy=false; }
   }
   Pure.navigate = navigate;
   document.addEventListener('click',event=>{
