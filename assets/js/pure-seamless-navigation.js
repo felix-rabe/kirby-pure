@@ -327,5 +327,5 @@
     event.preventDefault(); navigate(url.href);
   });
   history.scrollRestoration='manual';
-  window.addEventListener('popstate',()=>{ if(location.href.split('#')[0]===current.split('#')[0]) {current=location.href;return;} navigate(location.href,{pop:true,transition:'none'}); });
+  window.addEventListener('popstate',()=>{ if(location.href.split('#')[0]===current.split('#')[0]) {current=location.href;return;} navigate(location.href,{pop:true,transition:settings.transition === 'none' ? 'none' : 'fade'}); });
 })();
