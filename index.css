@@ -32,3 +32,9 @@
     height: auto;
     margin-bottom: var(--spacing-10);
 }
+
+/* Preserve the field grid and stored values when navigation is off. */
+.k-field.pure-navigation-disabled {
+    opacity: 0.45;
+    pointer-events: none;
+}

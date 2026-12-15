@@ -89,10 +89,12 @@ Kirby Pure includes `TeX Gyre Heros` as its open source default font. Four style
 Pure provides `pureCss()` and `pureJs()` helpers for loading project-plugin assets with content-based cache busting. Versions are calculated from the original asset files while retaining Kirby’s regular media URLs.
 
 ```php
-// In your project plugin’s index.php
+// your-project/index.php
 pureCss('your-project', 'css/your-project.css');
 pureJs('your-project', 'js/your-project.js');
 ```
+
+For navigation-compatible scripts, use `seamlessNavigation: true`. See [Seamless Navigation](#seamless-navigation) below.
 
 ### On-Scroll Transitions
 
@@ -116,42 +118,46 @@ snippet('render/pure-image', [
 
 ### Prefetch Pages
 
-Enable `Prefetch Pages` in the `Site Settings` to preload linked published pages on hover or touch independently of Ajax Navigation. The HTML will be stored in the private browser cache for 60 seconds. 
+Enable `Prefetch Pages` in the `Site Settings` to preload linked published pages on hover or touch independently of Seamless Navigation. The HTML will be stored in the private browser cache for 60 seconds. 
 
-Exclude dynamic or sensitive pages and templates in `site/config/config.php` if needed:
+Exclude dynamic or sensitive pages and templates if needed:
 
 ```php
+// site/config/config.php
 'kirbypure.core.prefetch.exclude.pages' => ['contact', 'account'],
 'kirbypure.core.prefetch.exclude.templates' => ['shop'],
 ```
 
-### Ajax Navigation
+### Seamless Navigation
 
-Enable `Ajax Navigation` in the `Site Settings` (off by default, independent of Prefetch Pages). Choose `None`, `Fade`, `Crossfade`, `Follow On-Scroll` or `Custom` (default duration: 300 ms). Use the Pure document structure with a `main` element.
-
-`Follow On-Scroll` animates visible outgoing elements individually using the configured On Scroll Transitions effect and stagger. Incoming elements use the regular reveal sequence. With On Scroll Transitions set to `None`, it behaves like Ajax `None`. `Crossfade` skips the initial reveal for visible incoming elements; later elements still reveal on scroll.
+Enable `Seamless Navigation` in the `Site Settings` (off by default, independent of Prefetch Pages). Choose `None`, `Fade`, `Crossfade`, `Follow On-Scroll` or `Custom`. Use the Pure document structure with a `main` element.
 
 #### Project Integration
 
-Load Ajax-compatible scripts:
+When using Seamless Navigation, add `seamlessNavigation: true` to the asset registration of all navigation-compatible scripts, including vendor dependencies. The same rule applies to all plugins:
 
 ```php
-pureJs('your-project', 'js/your-project.js', ajax: true);
+// your-project/index.php
+pureJs('your-project', 'js/your-project.js', seamlessNavigation: true);
 ```
 
-Register your component with a unique name and functions to initialize and clean it up on page changes:
+If either the current or the target page contains unmanaged scripts, Seamless Navigation falls back to a full page reload.
+
+For components that need to be initialized and cleaned up on page changes, define your own `init` and `destroy` functions and register them with a unique name:
 
 ```js
+// your-project/assets/js/your-project.js
 Pure.register('your-component', { init, destroy });
 ```
 
-Registration also works with Ajax disabled.
+Registration also works with Seamless Navigation disabled.
 
 #### Custom Transitions
 
 Select `Custom` and define your own transition in a managed project script:
 
 ```js
+// your-project/assets/js/your-project.js
 Pure.setTransition(async ({ swap, duration }) => {
   await animateOut(duration / 2);
   await swap();
@@ -165,8 +171,8 @@ Provide your own animation functions. Without a registered handler, `Custom` beh
 
 | Attribute | Purpose |
 | --- | --- |
-| `data-pure-ajax-managed` | Mark Ajax-compatible scripts. |
-| `data-pure-no-ajax` | Exclude links or containers from Ajax navigation. |
+| `data-pure-seamless-navigation-managed` | Mark navigation-compatible scripts. |
+| `data-pure-no-ajax` | Exclude links or containers from Seamless Navigation. |
 | `data-pure-transition-persist` | Exclude elements from built-in animations, not DOM replacement. |
 
 The standard site header is automatically excluded from built-in animations.
@@ -177,7 +183,7 @@ The standard site header is automatically excluded from built-in animations.
 - `Pure.setTransition(null)` — remove a custom transition.
 - Events on `document`: `pure:beforeNavigate`, `pure:beforeSwap` (cancelable), `pure:afterSwap`, `pure:afterNavigate`.
 
-Prefetch exclusions also apply to Ajax. Unsupported navigation falls back to a full reload. Crossfade falls back to Fade; reduced motion disables animations. Ajax is experimental; test before deployment.
+Prefetch exclusions also apply to Seamless Navigation. Unsupported navigation falls back to a full reload. Crossfade falls back to Fade; reduced motion disables animations. Seamless Navigation is experimental; test before deployment.
 
 ## SEO and Indexing
 

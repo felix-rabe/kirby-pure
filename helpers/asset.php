@@ -50,8 +50,8 @@ function pureCss(string $plugin, string $path): string
     return pureAsset($plugin, $path, 'css');
 }
 
-function pureJs(string $plugin, string $path, bool $ajax = false): string
+function pureJs(string $plugin, string $path, bool $seamlessNavigation = false): string
 {
     $tag = pureAsset($plugin, $path, 'js');
-    return $ajax ? str_replace('<script ', '<script data-pure-ajax-managed ', $tag) : $tag;
+    return $seamlessNavigation ? str_replace('<script ', '<script data-pure-seamless-navigation-managed ', $tag) : $tag;
 }

@@ -105,7 +105,7 @@ Kirby::plugin('kirbypure/core', [
                         'onScrollTransitions' => site()->onScrollTransitions()->or('none')->value() !== 'none',
                         'duration' => max(100, min(2000, (int) site()->ajaxPageTransitionDuration()->or('300')->value()))
                     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>';
-                    $javascript[] = '/media/plugins/kirbypure/core/js/pure-ajax.js';
+                    $javascript[] = '/media/plugins/kirbypure/core/js/pure-seamless-navigation.js';
                 }
             }
 
@@ -131,7 +131,7 @@ Kirby::plugin('kirbypure/core', [
             }
 
             foreach ($javascript as $path) {
-                $js .= js($assetUrl($path));
+                $js .= pureJs('kirbypure/core', str_replace('/media/plugins/kirbypure/core/', '', $path), seamlessNavigation: true);
 
                 $js .= PHP_EOL;
             }
@@ -143,7 +143,7 @@ Kirby::plugin('kirbypure/core', [
             );
 
             if (in_array($contentType, ['html', 'text/html'], true)) {
-                $runtime = js($assetUrl('/media/plugins/kirbypure/core/js/pure-runtime.js'));
+                $runtime = pureJs('kirbypure/core', 'js/pure-runtime.js', seamlessNavigation: true);
                 $html = preg_replace_callback('~<head\b[^>]*>~i', static fn ($match) => $match[0] . $runtime . PHP_EOL, $html, 1);
             }
 

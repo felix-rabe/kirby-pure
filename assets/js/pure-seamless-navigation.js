@@ -13,9 +13,8 @@
   const eligible = url => url.origin === location.origin && !url.search && allowed.has(url.href.split('#')[0]);
   // Custom scripts explicitly opt in to a persistent, lifecycle-managed runtime.
   const executable = doc => [...doc.querySelectorAll('script')].filter(s => !['application/json','application/ld+json'].includes(s.type));
-  const coreScript = (s, base) => s.hasAttribute('src') && /\/media\/plugins\/kirbypure\/(core|blocks)\//.test(new URL(s.getAttribute('src'),base).pathname);
   const scriptKey = (s, base) => JSON.stringify([new URL(s.getAttribute('src'),base).href, s.type, s.integrity, s.crossOrigin, s.referrerPolicy, s.noModule]);
-  const managed = (s, base) => s.hasAttribute('src') && (coreScript(s,base) || s.hasAttribute('data-pure-ajax-managed')) && new URL(s.getAttribute('src'),base).origin === location.origin;
+  const managed = (s, base) => s.hasAttribute('src') && s.hasAttribute('data-pure-seamless-navigation-managed') && new URL(s.getAttribute('src'),base).origin === location.origin;
   const loaded = new Map();
   // This script can execute before the parser reaches later managed scripts.
   // Capture the complete initial document once parsing and deferred scripts finish.
