@@ -93,7 +93,7 @@ function mount(scope) {
     );
   }
 
-  // Ajax uses the same ordering and stagger as the reveal sequence.
+  // Seamless Navigation uses the same ordering and stagger as the reveal sequence.
   window.Pure.onScrollExit = (duration, outgoing, persistentSelector) => {
     const elements = sortElements([...document.querySelectorAll('[data-on-scroll-transition].visible')].filter(element => {
       if (!element.animate || element.closest(persistentSelector) || element.querySelector(persistentSelector)) return false;

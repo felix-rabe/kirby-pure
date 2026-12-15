@@ -89,7 +89,7 @@ sections:
           - On
         help: Preload linked pages HTML on hover or touch.
 
-      ajaxNavigation:
+      seamlessNavigation:
         label: Seamless Navigation
         type: toggle
         default: false
@@ -97,7 +97,7 @@ sections:
         text: ["Off", "On"]
         help: Navigate without a full page reload.
 
-      ajaxPageTransition:
+      pageTransition:
         label: Page Transition
         type: select
         default: none
@@ -111,7 +111,7 @@ sections:
           custom: Custom
         help: Applied when Seamless Navigation is enabled. Follow On-Scroll uses the On Scroll Transitions setting for outgoing and incoming elements.
 
-      ajaxPageTransitionDuration:
+      pageTransitionDuration:
         label: Page Transition Duration
         type: number
         default: 300

@@ -50,11 +50,11 @@
   let pending = false;
   const sync = () => {
     pending = false;
-    const toggle = field('ajaxNavigation', 'Seamless Navigation');
+    const toggle = field('seamlessNavigation', 'Seamless Navigation');
     const enabled = toggle ? readToggle(toggle) : null;
     for (const [name, label] of [
-      ['ajaxPageTransition', 'Page Transition'],
-      ['ajaxPageTransitionDuration', 'Page Transition Duration']
+      ['pageTransition', 'Page Transition'],
+      ['pageTransitionDuration', 'Page Transition Duration']
     ]) {
       const target = field(name, label);
       if (!target) continue;

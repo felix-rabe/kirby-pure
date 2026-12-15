@@ -1,5 +1,5 @@
 (() => {
-  const settings = JSON.parse(document.getElementById('pure-ajax-settings').textContent);
+  const settings = JSON.parse(document.getElementById('pure-seamless-navigation-settings').textContent);
   const allowed = new Set(JSON.parse(document.getElementById('pure-prefetch-pages').textContent).map(x => new URL(x, location.href).href));
   const Pure = window.Pure ||= {};
   const emit = (name, detail, cancelable = false) => document.dispatchEvent(new CustomEvent('pure:' + name, {detail, cancelable}));
@@ -75,7 +75,7 @@
     });
     return targets;
   }
-  // Initial document only: Ajax swaps retain this script rather than rerunning it.
+  // Initial document only: Seamless Navigation swaps retain this script rather than rerunning it.
   if (['fade', 'crossfade'].includes(settings.transition) &&
       settings.onScrollTransitions === false &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -123,7 +123,7 @@
       const response = await fetch(url.href.split('#')[0],{credentials:'same-origin',headers:{Accept:'text/html,application/xhtml+xml'}});
       if (!response.ok || response.redirected || !response.headers.get('content-type')?.includes('text/html')) throw Error('Unsupported response');
       const next = new DOMParser().parseFromString(await response.text(),'text/html');
-      if (!next.querySelector('main') || !document.querySelector('main') || !next.getElementById('pure-ajax-settings') || next.querySelector('base') || document.querySelector('base')) throw Error('Unsupported document');
+      if (!next.querySelector('main') || !document.querySelector('main') || !next.getElementById('pure-seamless-navigation-settings') || next.querySelector('base') || document.querySelector('base')) throw Error('Unsupported document');
       const sources=executable(next);
       if(executable(document).some(s=>!managed(s,current)) || sources.some(s=>!managed(s,url.href))) throw Error('Unmanaged script');
       // Body styles are replaced with markup; head styles are staged before the swap.
@@ -214,14 +214,14 @@
         } else await swap();
       }
       emit('afterNavigate',detail); return true;
-    } catch(error) { console.warn('Pure Ajax: native fallback',error); fallback(url.href,options.pop || current===url.href); return false; }
+    } catch(error) { console.warn('Pure Seamless Navigation: native fallback',error); fallback(url.href,options.pop || current===url.href); return false; }
     finally { outgoing.forEach(a=>a.cancel());fadeStyle?.remove();document.querySelectorAll('[data-pure-fade-incoming]').forEach(node=>delete node.dataset.pureFadeIncoming);if(stagedStyles && !committed)stagedStyles.cleanup(); busy=false; }
   }
   Pure.navigate = navigate;
   document.addEventListener('click',event=>{
     if(event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const a=event.target instanceof Element && event.target.closest('a[href]');
-    if(!a || a.closest('[data-no-ajax], [data-pure-no-ajax]') || a.hasAttribute('download') || (a.target && a.target!=='_self') || a.relList.contains('external')) return;
+    if(!a || a.closest('[data-no-seamless-navigation], [data-pure-no-seamless-navigation]') || a.hasAttribute('download') || (a.target && a.target!=='_self') || a.relList.contains('external')) return;
     const url=new URL(a.href,location.href);
     // Ignore clicks on the current page; preserve native fragment navigation.
     if (url.href === location.href && !url.hash && eligible(url)) { event.preventDefault(); return; }

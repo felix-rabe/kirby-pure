@@ -58,7 +58,7 @@ Kirby::plugin('kirbypure/core', [
              * Core JavaScript
              */
             $javascript = [];
-            $ajax = in_array($contentType, ['html', 'text/html'], true) && site()->ajaxNavigation()->toBool();
+            $seamlessNavigation = in_array($contentType, ['html', 'text/html'], true) && site()->seamlessNavigation()->toBool();
 
             /*
              * Optional on-scroll transitions
@@ -72,7 +72,7 @@ Kirby::plugin('kirbypure/core', [
             }
 
             $prefetchData = '';
-            if (in_array($contentType, ['html', 'text/html'], true) && (site()->prefetchPages()->toBool() || $ajax)) {
+            if (in_array($contentType, ['html', 'text/html'], true) && (site()->prefetchPages()->toBool() || $seamlessNavigation)) {
                 $urls = [];
                 $pages = site()->pages()->index();
                 if ($home = site()->homePage()) {
@@ -99,11 +99,11 @@ Kirby::plugin('kirbypure/core', [
                 if (site()->prefetchPages()->toBool()) {
                     $javascript[] = '/media/plugins/kirbypure/core/js/pure-prefetch.js';
                 }
-                if ($ajax) {
-                    $prefetchData .= '<script type="application/json" id="pure-ajax-settings">' . json_encode([
-                        'transition' => site()->ajaxPageTransition()->or('none')->value(),
+                if ($seamlessNavigation) {
+                    $prefetchData .= '<script type="application/json" id="pure-seamless-navigation-settings">' . json_encode([
+                        'transition' => site()->pageTransition()->or('none')->value(),
                         'onScrollTransitions' => site()->onScrollTransitions()->or('none')->value() !== 'none',
-                        'duration' => max(100, min(2000, (int) site()->ajaxPageTransitionDuration()->or('300')->value()))
+                        'duration' => max(100, min(2000, (int) site()->pageTransitionDuration()->or('300')->value()))
                     ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>';
                     $javascript[] = '/media/plugins/kirbypure/core/js/pure-seamless-navigation.js';
                 }

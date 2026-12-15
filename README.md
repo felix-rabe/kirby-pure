@@ -172,7 +172,7 @@ Provide your own animation functions. Without a registered handler, `Custom` beh
 | Attribute | Purpose |
 | --- | --- |
 | `data-pure-seamless-navigation-managed` | Mark navigation-compatible scripts. |
-| `data-pure-no-ajax` | Exclude links or containers from Seamless Navigation. |
+| `data-pure-no-seamless-navigation` | Exclude links or containers from Seamless Navigation. |
 | `data-pure-transition-persist` | Exclude elements from built-in animations, not DOM replacement. |
 
 The standard site header is automatically excluded from built-in animations.
