@@ -144,7 +144,7 @@
         staged.push(node);desired.push({node,media,staged:true});
         if(node.tagName==='LINK')await waitLoad(node,document.head);else document.head.append(node);
       }
-      return {commit(){for(const n of old)if(!desired.some(x=>x.node===n))n.remove();for(const x of desired){if(x.staged){if(x.media===null)x.node.removeAttribute('media');else x.node.setAttribute('media',x.media);}document.head.append(x.node);}},cleanup(){staged.forEach(n=>n.remove());}};
+      return {activate(){for(const x of desired)if(x.staged){if(x.media===null)x.node.removeAttribute('media');else x.node.setAttribute('media',x.media);}},deactivate(){for(const x of desired)if(x.staged)x.node.media='not all';},commit(){for(const n of old)if(!desired.some(x=>x.node===n))n.remove();for(const x of desired){if(x.staged){if(x.media===null)x.node.removeAttribute('media');else x.node.setAttribute('media',x.media);}document.head.append(x.node);}},cleanup(){staged.forEach(n=>n.remove());}};
     }catch(e){staged.forEach(n=>n.remove());throw e;}
   }
   async function loadScripts(sources,base){
@@ -239,7 +239,8 @@
       if (mode === 'followOnScroll' && duration && settings.onScrollTransitions) {
         await Pure.onScrollExit?.(duration, outgoing, persistentSelector);
       }
-      const swap = async () => {
+      // Phase 1: commit the prepared document and load its managed scripts.
+      const mountDocument = async (preparedPage) => {
         Pure.destroy();
         stagedStyles.commit(); committed=true;
         if (!options.pop) history.pushState({pure:true},'',url.href);
@@ -249,7 +250,30 @@
         // Scripts are already loaded; retain their original nodes and replace markup only.
         const retained = [...document.body.querySelectorAll('script[src]')];
         next.body.querySelectorAll('script[src]').forEach(s=>s.remove());
-        document.body.replaceChildren(...[...next.body.childNodes].map(n=>document.importNode(n,true)),...retained);
+        // Opt-in DOM identity preservation. Match unique keys and compatible tags.
+        // Incoming markup remains authoritative; lifecycle handlers rebind on init.
+        const incoming = document.createDocumentFragment();
+        for (const node of next.body.childNodes) incoming.append(document.importNode(node, true));
+        if (preparedPage) {
+          const targetMain = incoming.querySelector('main');
+          if (!targetMain) throw Error('Missing incoming main');
+          targetMain.replaceWith(preparedPage.main);
+        }
+        const selector = '[data-pure-persist]';
+        const existing = [...document.body.querySelectorAll(selector)];
+        const destinations = [...incoming.querySelectorAll(selector)];
+        for (const target of destinations) {
+          const key = target.getAttribute('data-pure-persist');
+          if (!key || target.parentElement?.closest(selector)) continue;
+          const matches = existing.filter(node => node.getAttribute('data-pure-persist') === key);
+          if (matches.length !== 1 || destinations.filter(node => node.getAttribute('data-pure-persist') === key).length !== 1) continue;
+          const node = matches[0];
+          if (node.localName !== target.localName || node.namespaceURI !== target.namespaceURI || node.parentElement?.closest(selector)) continue;
+          attrs(node, target);
+          node.replaceChildren(...target.childNodes);
+          target.replaceWith(node);
+        }
+        document.body.replaceChildren(incoming,...retained);
         if (fadeIn) { fadeStyle=document.createElement('style');fadeStyle.textContent='[data-pure-fade-incoming]{opacity:0}';document.head.append(fadeStyle);fadeTargets().forEach(node => { node.dataset.pureFadeIncoming = ''; }); }
         document.title = next.title;
         const meta = 'meta:not([charset]), link[rel="canonical"], link[rel="alternate"], script[type="application/ld+json"]';
@@ -257,9 +281,13 @@
         next.head.querySelectorAll(meta).forEach(n=>document.head.append(document.importNode(n,true)));
         await loadScripts(sources,url.href);
         emit('afterSwap',detail);
-        if (!skipInitialReveal) Pure.init();
+      };
+      // Phase 2: initialize the mounted document and restore its viewport.
+      const initializeDocument = (preparedPage) => {
+        if (!skipInitialReveal && !preparedPage) Pure.init();
         const pos = options.pop ? positions.get(current) : null;
         if (pos) scrollTo(...pos); else if (url.hash) { let target; try { target=document.getElementById(decodeURIComponent(url.hash.slice(1))); } catch {} if(target) target.scrollIntoView(); else scrollTo(0,0); } else scrollTo(0,0);
+        if (preparedPage) Pure.adoptPageContext(preparedPage.page);
         if (skipInitialReveal) {
           Pure.init();
           // Measure the final layout, not the translated hidden state. Disable
@@ -286,18 +314,75 @@
           });
         }
       };
+      // Preserve the existing atomic swap contract for all transitions.
+      const swap = async (preparedPage) => {
+        await mountDocument(preparedPage);
+        initializeDocument(preparedPage);
+        emit('afterMount',detail);
+      };
       if (mode === 'custom' && duration && customTransition) {
-        let active = true, swapPromise;
+        let active = true, swapPromise, preparedPromise;
+        let prepared;
+        const disposePrepared = () => {
+          if (!prepared) return;
+          const {page, layer} = prepared;
+          prepared = undefined;
+          try { Pure.destroyPageModules(page); }
+          finally { layer.remove(); stagedStyles.deactivate(); }
+        };
+        // Experimental opt-in: stage a live main with independent page modules.
+        const preparePage = () => {
+          if (!active || swapPromise) return Promise.reject(Error('Transition has ended or swap started'));
+          return preparedPromise ||= (async () => {
+            await loadScripts(sources,url.href);
+            stagedStyles.activate();
+            const layer = document.createElement('div');
+            layer.setAttribute('data-pure-prepared-page','');
+            layer.inert = true;
+            layer.setAttribute('aria-hidden','true');
+            layer.style.cssText = 'position:fixed;inset:0;z-index:99999;overflow:auto;background:white;visibility:hidden;pointer-events:none';
+            const main = document.importNode(next.querySelector('main'),true);
+            main.querySelectorAll('script').forEach(node => node.remove());
+            // Carry destination-local inline variables and language without changing the live body.
+            for (const source of [next.documentElement, next.body]) {
+              for (const name of source.style) {
+                if (name.startsWith('--')) layer.style.setProperty(name, source.style.getPropertyValue(name), source.style.getPropertyPriority(name));
+              }
+            }
+            layer.lang = next.documentElement.lang || document.documentElement.lang;
+            layer.append(main);
+            const page = Pure.createPageContext(layer,url.href);
+            prepared = {page,layer,main};
+            try {
+              document.body.append(layer);
+              emit('beforePreparePageModules', {...detail, page, layer, main});
+              Pure.mountPageModules(page);
+              emit('afterPreparePageModules', {...detail, page, layer, main});
+              return Object.freeze({page,layer,main});
+            } catch(error) { disposePrepared(); throw error; }
+          })();
+        };
         const update = () => {
           if (!active) return Promise.reject(Error('Transition has ended'));
-          return swapPromise ||= swap();
+          return swapPromise ||= (async () => {
+            if (preparedPromise) await preparedPromise;
+            if (!prepared) { await swap(); return; }
+            const adopting = prepared;
+            // Keep the actual main and its instances; the temporary layer is removed by the body swap.
+            await swap(adopting);
+            prepared = undefined;
+            adopting.layer.remove();
+          })();
         };
         try {
-          await customTransition({ ...detail, duration, swap: update });
+          await customTransition({ ...detail, duration, swap: update, preparePage });
           await update();
         } finally {
           active = false;
-          if (swapPromise) await swapPromise;
+          try {
+            if (swapPromise) await swapPromise;
+            else if (preparedPromise) await preparedPromise;
+          } finally { disposePrepared(); }
         }
       } else if (cross) {
         const oldNames=namePersistent(); let newNames=[];
@@ -327,5 +412,5 @@
     event.preventDefault(); navigate(url.href);
   });
   history.scrollRestoration='manual';
-  window.addEventListener('popstate',()=>{ if(location.href.split('#')[0]===current.split('#')[0]) {current=location.href;return;} navigate(location.href,{pop:true,transition:settings.transition === 'none' ? 'none' : 'fade'}); });
+  window.addEventListener('popstate',()=>{ if(location.href.split('#')[0]===current.split('#')[0]) {current=location.href;return;} navigate(location.href,{pop:true,transition:['none', 'custom'].includes(settings.transition) ? 'none' : 'fade'}); });
 })();

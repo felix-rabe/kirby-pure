@@ -1,8 +1,8 @@
 (() => {
-function mount(scope) {
+function mount(scope, page) {
 
   // Remove nested transition attributes
-  document.querySelectorAll('[data-on-scroll-transition]').forEach(parent => {
+  page.queryAll('[data-on-scroll-transition]').forEach(parent => {
     parent.querySelectorAll('[data-on-scroll-transition]').forEach(child => {
       if (child !== parent) {
         child.removeAttribute('data-on-scroll-transition');
@@ -23,7 +23,7 @@ function mount(scope) {
   };
 
   // Make defaults reusable by filter script
-  window.onScrollTransitionDefaults = { ...defaultOptions };
+
 
   function sortElements(elements) {
     return elements.sort((a, b) => {
@@ -94,8 +94,8 @@ function mount(scope) {
   }
 
   // Seamless Navigation uses the same ordering and stagger as the reveal sequence.
-  window.Pure.onScrollExit = (duration, outgoing, persistentSelector) => {
-    const elements = sortElements([...document.querySelectorAll('[data-on-scroll-transition].visible')].filter(element => {
+  const onScrollExit = (duration, outgoing, persistentSelector) => {
+    const elements = sortElements([...page.queryAll('[data-on-scroll-transition].visible')].filter(element => {
       if (!element.animate || element.closest(persistentSelector) || element.querySelector(persistentSelector)) return false;
       const rect = element.getBoundingClientRect();
       return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth;
@@ -133,7 +133,7 @@ function mount(scope) {
   }
 
   // Replay the same reveal effect and timing after a client-side filter.
-  window.replayOnScrollTransitions = (elements) => {
+  const replayOnScrollTransitions = (elements) => {
     const targets = Array.from(elements).filter(element =>
       element.hasAttribute('data-on-scroll-transition')
     );
@@ -200,7 +200,7 @@ function mount(scope) {
     }, observerOptions);
 
     const elements = Array.from(
-      document.querySelectorAll(mergedOptions.selector)
+      page.queryAll(mergedOptions.selector)
     );
 
     const initiallyVisible = [];
@@ -342,12 +342,19 @@ function mount(scope) {
     });
   });
 
-  window.observeBlocksChildren = observeBlocksChildren;
+  scope.activate = () => {
+    window.onScrollTransitionDefaults = { ...defaultOptions };
+    window.Pure.onScrollExit = onScrollExit;
+    window.replayOnScrollTransitions = replayOnScrollTransitions;
+    window.observeBlocksChildren = observeBlocksChildren;
+  };
+  if (page === Pure.getPageContext()) scope.activate();
 
 }
 
+Pure.registerPage('on-scroll-transitions', () => {
 let current;
-const module = { init() {
+const module = { init(page = Pure.getPageContext()) {
   module.destroy();
   const scope = current = { disposed: false, cleanups: [],
     listen(target, type, callback, options) { target.addEventListener(type, callback, options); this.cleanups.push(() => target.removeEventListener(type, callback, options)); },
@@ -355,7 +362,8 @@ const module = { init() {
     frame(callback) { return requestAnimationFrame((...args) => { if (!this.disposed) callback(...args); }); },
     timeout(callback, delay) { return setTimeout(() => { if (!this.disposed) callback(); }, delay); }
   };
-  mount(scope);
-}, destroy() { if (!current) return; current.disposed = true; for (const cleanup of current.cleanups.reverse()) { try { cleanup(); } catch (error) { console.error(error); } } current = null; } };
-Pure.register('on-scroll-transitions', module);
+  mount(scope, page);
+}, activate() { current?.activate?.(); }, destroy() { if (!current) return; current.disposed = true; for (const cleanup of current.cleanups.reverse()) { try { cleanup(); } catch (error) { console.error(error); } } current = null; } };
+return module;
+});
 })();
