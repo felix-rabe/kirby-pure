@@ -144,7 +144,29 @@
         staged.push(node);desired.push({node,media,staged:true});
         if(node.tagName==='LINK')await waitLoad(node,document.head);else document.head.append(node);
       }
-      return {activate(){for(const x of desired)if(x.staged){if(x.media===null)x.node.removeAttribute('media');else x.node.setAttribute('media',x.media);}},deactivate(){for(const x of desired)if(x.staged)x.node.media='not all';},commit(){for(const n of old)if(!desired.some(x=>x.node===n))n.remove();for(const x of desired){if(x.staged){if(x.media===null)x.node.removeAttribute('media');else x.node.setAttribute('media',x.media);}document.head.append(x.node);}},cleanup(){staged.forEach(n=>n.remove());}};
+      return {
+        activate(){for(const x of desired)if(x.staged){if(x.media===null)x.node.removeAttribute('media');else x.node.setAttribute('media',x.media);}},
+        deactivate(){for(const x of desired)if(x.staged)x.node.media='not all';},
+        commit(){
+          for(const n of old)if(!desired.some(x=>x.node===n))n.remove();
+          // Preserve the cascade order without detaching stylesheets that are
+          // already in the right position. Re-appending an existing link can
+          // reload the sheet and its fonts, especially with caches disabled.
+          let anchor = null;
+          for(let i=desired.length-1;i>=0;i--){
+            const node=desired[i].node;
+            if(anchor && !(node.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+              document.head.insertBefore(node,anchor);
+            }
+            anchor=node;
+          }
+          for(const x of desired)if(x.staged){
+            if(x.media===null)x.node.removeAttribute('media');
+            else x.node.setAttribute('media',x.media);
+          }
+        },
+        cleanup(){staged.forEach(n=>n.remove());}
+      };
     }catch(e){staged.forEach(n=>n.remove());throw e;}
   }
   async function loadScripts(sources,base){
