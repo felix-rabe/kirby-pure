@@ -7,3 +7,5 @@ composer.lock
 *.sqlite
 *.sqlite3
 *.db
+__MACOSX/
+._*

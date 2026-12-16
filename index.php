@@ -340,4 +340,4 @@ Kirby::plugin('kirbypure/core', [
             }
         ],
     ],
-], version: '0.4.3');
+], version: '0.5.0');

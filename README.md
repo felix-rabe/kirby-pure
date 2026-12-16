@@ -152,6 +152,35 @@ Pure.register('your-component', { init, destroy });
 
 Registration also works with Seamless Navigation disabled.
 
+#### Page Contexts
+
+Components that support multiple independent page instances can use
+`Pure.registerPage()` instead of `Pure.register()`.
+
+```js
+Pure.registerPage('your-component', () => {
+  let elements = [];
+
+  return {
+    init(page) {
+      elements = page.queryAll('.your-component');
+      // Initialize this page instance.
+    },
+    destroy(page) {
+      // Remove listeners and destroy component instances.
+      elements = [];
+    }
+  };
+});
+```
+
+Each factory creates an independent module instance.
+The page context provides `root`, `url`, `query()` and `queryAll()`.
+
+Use page-scoped queries and instance-local state for components
+that participate in prepared page transitions.
+Existing `Pure.register()` modules remain supported.
+
 #### Custom Transitions
 
 Select `Custom` and define your own transition in a managed project script:
@@ -166,6 +195,37 @@ Pure.setTransition(async ({ swap, duration }) => {
 ```
 
 Provide your own animation functions. Without a registered handler, `Custom` behaves like `None`.
+
+#### Prepared Pages
+
+Custom transitions can optionally use `preparePage()` to load
+and initialize the destination page before swapping.
+
+```js
+Pure.setTransition(async ({ preparePage, swap }) => {
+  const { page, layer, main } = await preparePage();
+
+  // Implement your custom transition using the prepared page.
+
+  await swap();
+});
+```
+
+The prepared page is initially hidden and non-interactive.
+Page-scoped module instances can be retained when the destination
+becomes the active page.
+
+The events `pure:beforePreparePageModules` and
+`pure:afterPreparePageModules` allow project-specific preparation.
+
+Prepared pages are experimental. Projects must account for shared
+styles, global state and persistent interface elements.
+
+#### Browser History
+
+With `Custom` selected, Pure does not enforce a built-in fade
+during navigation or browser Back / Forward.
+Project-specific transitions and on-scroll effects remain independent.
 
 #### HTML Attributes
 
