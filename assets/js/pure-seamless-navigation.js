@@ -212,7 +212,7 @@
     if (!emit('beforeNavigate',detail,true)) return false;
     busy = true;
     startLoadingIndicator();
-    let stagedStyles, committed=false, fadeStyle;
+    let stagedStyles, committed=false, fadeStyle, scrollbarStyle;
     const outgoing=[];
     try {
       await initialScriptsReady;
@@ -229,6 +229,22 @@
       if (!emit('beforeSwap',detail,true)) return false;
       stagedStyles=await prepareStyles(next,url.href);
       stopLoadingIndicator();
+      // Keep viewport scrollbars hidden across the document swap without locking scroll.
+      // Insert after style preparation so the head reconciliation does not remove it.
+      scrollbarStyle = document.createElement('style');
+      scrollbarStyle.textContent = `
+        html, body, [data-pure-prepared-page] { scrollbar-width: none !important; }
+        html::-webkit-scrollbar, body::-webkit-scrollbar,
+        [data-pure-prepared-page]::-webkit-scrollbar {
+          display: none !important; width: 0 !important; height: 0 !important;
+        }
+        html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb {
+          background: transparent !important; border: 0 !important;
+        }
+      `;
+      document.head.append(scrollbarStyle);
+      // Apply scrollbar styling before any transition or viewport change.
+      if (!document.hidden) await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const mode = options.transition ?? settings.transition;
       const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : Math.max(0,Math.min(2000,Number(options.duration ?? settings.duration)||0));
       const cross = mode === 'crossfade' && duration && typeof document.startViewTransition === 'function';
@@ -396,9 +412,11 @@
           await swap(); const nodes=fadeTargets(); const animations=nodes.map(node=>animate(node,[{opacity:0},{opacity:1}],duration/2)); nodes.forEach(node=>delete node.dataset.pureFadeIncoming); await Promise.all(animations);
         } else await swap();
       }
+      // Keep scrollbar suppression through the final viewport paint.
+      if (!document.hidden) await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       emit('afterNavigate',detail); return true;
     } catch(error) { console.warn('Pure Seamless Navigation: native fallback',error); fallback(url.href,options.pop || current===url.href); return false; }
-    finally { stopLoadingIndicator(); outgoing.forEach(a=>a.cancel());fadeStyle?.remove();document.querySelectorAll('[data-pure-fade-incoming]').forEach(node=>delete node.dataset.pureFadeIncoming);if(stagedStyles && !committed)stagedStyles.cleanup(); busy=false; }
+    finally { scrollbarStyle?.remove(); stopLoadingIndicator(); outgoing.forEach(a=>a.cancel());fadeStyle?.remove();document.querySelectorAll('[data-pure-fade-incoming]').forEach(node=>delete node.dataset.pureFadeIncoming);if(stagedStyles && !committed)stagedStyles.cleanup(); busy=false; }
   }
   Pure.navigate = navigate;
   document.addEventListener('click',event=>{
